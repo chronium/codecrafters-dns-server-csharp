@@ -1,4 +1,5 @@
 using System;
+using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -36,16 +37,31 @@ while (true)
     
     foreach (var question in questions)
         Console.WriteLine($"Question: {question}");
+    
+    var answers = new List<AnswerSection>();
+
+    foreach (var question in questions)
+    {
+        answers.Add(new()
+        {
+            QName = question.QName,
+            Class = question.Class,
+            Type = question.Type,
+            Ttl = 60,
+            RData = [0x08, 0x08, 0x08, 0x08],
+        });
+    }
 
     var header = new DnsHeader
     {
         Id = receivedHeader.Id,
         QueryResponseIndicator = true,
         QuestionCount = (ushort)questions.Count,
+        AnswerRecordCount = (ushort)answers.Count,
     };
 
     // Create an empty response
-    byte[] response = [..header.ToBytes(), ..questions.SelectMany(q => q.ToBytes())];
+    byte[] response = [..header.ToBytes(), ..questions.SelectMany(q => q.ToBytes()), ..answers.SelectMany(a => a.ToBytes())];
     
     // Send response
     udpClient.Send(response, response.Length, sourceEndPoint);
