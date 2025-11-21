@@ -49,10 +49,10 @@ public record QuestionSection
     private static int WriteLabel(Span<byte> buffer, string label)
     {
         var offset = 0;
+        buffer[offset++] = (byte)label.Length;
         foreach (var c in label)
         {
-            buffer[offset] = (byte)c;
-            offset += 1;
+            buffer[offset++] = (byte)c;
         }
         return offset;
     }

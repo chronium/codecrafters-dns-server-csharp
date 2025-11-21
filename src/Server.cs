@@ -39,7 +39,7 @@ while (true)
 
     var header = new DnsHeader
     {
-        Id = 1234, 
+        Id = receivedHeader.Id,
         QueryResponseIndicator = true,
         QuestionCount = (ushort)questions.Count,
     };
