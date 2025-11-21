@@ -56,6 +56,9 @@ while (true)
     {
         Id = receivedHeader.Id,
         QueryResponseIndicator = true,
+        Opcode = receivedHeader.Opcode,
+        RecursionDesired = receivedHeader.RecursionDesired,
+        ResponseCode = receivedHeader.Opcode == 0 ? 0 : 4,
         QuestionCount = (ushort)questions.Count,
         AnswerRecordCount = (ushort)answers.Count,
     };
