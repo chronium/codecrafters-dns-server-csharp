@@ -30,7 +30,7 @@ while (true)
     var offset = 12;
     for (var i = 0; i < receivedHeader.QuestionCount; i++)
     {
-        var (question, bytesRead) = QuestionSection.FromBytes(receivedData.AsSpan()[(offset)..]);
+        var (question, bytesRead) = QuestionSection.FromBytes(receivedData.AsSpan()[(offset)..], receivedData);
         questions.Add(question);
         offset += bytesRead;
     }

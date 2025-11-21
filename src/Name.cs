@@ -18,19 +18,39 @@ public record Name(List<string> Labels)
         return buffer;
     }
 
-    public static (Name, int bytesRead) FromBytes(ReadOnlySpan<byte> bytes)
+    public static (Name, int bytesRead) FromBytes(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> receivedData)
     {
-        var offset = 0;
         var labels = new List<string>();
+        var currentOffset = 0;
 
-        while (bytes[offset] != 0)
+        while (true)
         {
-            var label = ReadLabel(bytes[offset..]);
-            labels.Add(label);
-            offset += label.Length + 1;
+            var len = bytes[currentOffset];
+
+            if (len == 0)
+            {
+                currentOffset++; 
+                break;
+            }
+
+            if ((len & 0b11000000) == 0b11000000)
+            {
+                var ptr = ((len & 0b00111111) << 8) | bytes[currentOffset + 1];
+
+                var (referencedName, _) = FromBytes(receivedData[ptr..], receivedData);
+                labels.AddRange(referencedName.Labels);
+                
+                currentOffset += 2;
+                break;
+            }
+
+            currentOffset++;
+            var labelBytes = bytes.Slice(currentOffset, len);
+            labels.Add(Encoding.UTF8.GetString(labelBytes));
+            currentOffset += len;
         }
-        
-        return (new(labels), offset + 1);
+
+        return (new(labels), currentOffset);
     }
     
     private static int WriteLabel(Span<byte> buffer, string label)
@@ -42,13 +62,5 @@ public record Name(List<string> Labels)
             buffer[offset++] = (byte)c;
         }
         return offset;
-    }
-
-    private static string ReadLabel(ReadOnlySpan<byte> buffer)
-    {
-        var label = new StringBuilder();
-        var len = buffer[0];
-        label.Append(Encoding.UTF8.GetString(buffer[1..(len + 1)]));
-        return label.ToString();
     }
 }

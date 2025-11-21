@@ -24,13 +24,13 @@ public record QuestionSection
         return buffer;
     }
     
-    public static (QuestionSection, int bytesRead) FromBytes(ReadOnlySpan<byte> bytes)
+    public static (QuestionSection, int bytesRead) FromBytes(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> receivedData)
     {
-        var (name, bytesRead) = Name.FromBytes(bytes);
+        var (name, bytesRead) = Name.FromBytes(bytes, receivedData);
 
         var type = BinaryPrimitives.ReadUInt16BigEndian(bytes[bytesRead..]);
         var @class = BinaryPrimitives.ReadUInt16BigEndian(bytes[(bytesRead + 2)..]);
         
-        return (new() { QName = name, Type = (DnsType)type, Class = (DnsClass)@class }, bytesRead + 5);
+        return (new() { QName = name, Type = (DnsType)type, Class = (DnsClass)@class }, bytesRead + 4);
     }
 }
