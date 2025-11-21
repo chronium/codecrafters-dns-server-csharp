@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 
-public class DnsHeader
+public record DnsHeader
 {
     // Packet Identifier (ID) - 16 bits
     public ushort Id { get; set; }
@@ -56,5 +56,27 @@ public class DnsHeader
         BinaryPrimitives.WriteUInt16BigEndian(buffer.AsSpan(10, 2), AdditionalRecordCount);
 
         return buffer;
+    }
+
+    public static DnsHeader FromBytes(ReadOnlySpan<byte> bytes)
+    {
+        var id = BinaryPrimitives.ReadUInt16BigEndian(bytes[..2]);
+
+        return new DnsHeader
+        {
+            Id = id,
+            QueryResponseIndicator = (bytes[2] & 0x80) != 0,
+            Opcode = (bytes[2] & 0x78) >> 3,
+            AuthoritativeAnswer = (bytes[2] & 0x04) != 0,
+            Truncation = (bytes[2] & 0x02) != 0,
+            RecursionDesired = (bytes[2] & 0x01) != 0,
+            RecursionAvailable = (bytes[3] & 0x80) != 0,
+            Reserved = (bytes[3] & 0x70) >> 4,
+            ResponseCode = bytes[3] & 0x0F,
+            QuestionCount = BinaryPrimitives.ReadUInt16BigEndian(bytes[4..6]),
+            AnswerRecordCount = BinaryPrimitives.ReadUInt16BigEndian(bytes[6..8]),
+            AuthorityRecordCount = BinaryPrimitives.ReadUInt16BigEndian(bytes[8..10]),
+            AdditionalRecordCount = BinaryPrimitives.ReadUInt16BigEndian(bytes[10..12])
+        };
     }
 }

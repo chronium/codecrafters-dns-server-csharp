@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using codecrafters_dns_server;
 
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 Console.WriteLine("Logs from your program will appear here!");
@@ -19,19 +20,33 @@ while (true)
     // Receive data
     var sourceEndPoint = new IPEndPoint(IPAddress.Any, 0);
     var receivedData = udpClient.Receive(ref sourceEndPoint);
-    var receivedString = Encoding.ASCII.GetString(receivedData);
+    var receivedHeader = DnsHeader.FromBytes(receivedData);
 
-    Console.WriteLine($"Received {receivedData.Length} bytes from {sourceEndPoint}: {receivedString}");
+    Console.WriteLine($"Received {receivedData.Length} bytes from {sourceEndPoint}: {receivedHeader}");
+
+    var questions = new List<QuestionSection>();
+
+    var offset = 12;
+    for (var i = 0; i < receivedHeader.QuestionCount; i++)
+    {
+        var (question, bytesRead) = QuestionSection.FromBytes(receivedData.AsSpan()[(offset)..]);
+        questions.Add(question);
+        offset += bytesRead;
+    }
+    
+    foreach (var question in questions)
+        Console.WriteLine($"Question: {question}");
 
     var header = new DnsHeader
     {
-        Id = 1234,
+        Id = 1234, 
         QueryResponseIndicator = true,
+        QuestionCount = (ushort)questions.Count,
     };
 
     // Create an empty response
-    var response = header.ToBytes();
-
+    byte[] response = [..header.ToBytes(), ..questions.SelectMany(q => q.ToBytes())];
+    
     // Send response
     udpClient.Send(response, response.Length, sourceEndPoint);
 }
