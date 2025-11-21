@@ -38,4 +38,40 @@ public record AnswerSection
         
         return buffer;
     }
+
+    public static (AnswerSection, int bytesRead) FromBytes(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> receivedData)
+    {
+        // Parse (possibly compressed) name first
+        var (name, nameBytesRead) = Name.FromBytes(bytes, receivedData);
+
+        var offset = nameBytesRead;
+
+        var type = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset, 2));
+        offset += 2;
+
+        var @class = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset, 2));
+        offset += 2;
+
+        var ttl = BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(offset, 4));
+        offset += 4;
+
+        var rDataLength = BinaryPrimitives.ReadUInt16BigEndian(bytes.Slice(offset, 2));
+        offset += 2;
+
+        var rData = bytes.Slice(offset, rDataLength).ToArray();
+        offset += rDataLength;
+
+        return (
+            new()
+            {
+                QName = name,
+                Type = (DnsType)type,
+                Class = (DnsClass)@class,
+                Ttl = ttl,
+                RData = rData
+            },
+            offset
+        );
+    }
+
 }

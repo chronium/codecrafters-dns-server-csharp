@@ -13,6 +13,8 @@ var ipAddress = IPAddress.Parse("127.0.0.1");
 var port = 2053;
 var udpEndPoint = new IPEndPoint(ipAddress, port);
 
+var resolver = args[0] == "--resolver";
+
 // Create UDP socket
 var udpClient = new UdpClient(udpEndPoint);
 
@@ -40,16 +42,65 @@ while (true)
     
     var answers = new List<AnswerSection>();
 
-    foreach (var question in questions)
+    if (!resolver)
     {
-        answers.Add(new()
+        foreach (var question in questions)
         {
-            QName = question.QName,
-            Class = question.Class,
-            Type = question.Type,
-            Ttl = 60,
-            RData = [0x08, 0x08, 0x08, 0x08],
-        });
+            answers.Add(new()
+            {
+                QName = question.QName,
+                Class = question.Class,
+                Type = question.Type,
+                Ttl = 60,
+                RData = [0x08, 0x08, 0x08, 0x08],
+            });
+        }
+    }
+    else
+    {
+        var resolverIpArg = args[1].Split(":");
+        var resolverPort = int.Parse(resolverIpArg[1]);
+
+        var resolverClient = new UdpClient();
+        
+        foreach (var question in questions)
+        {
+
+            var resolverHeader = new DnsHeader
+            {
+                Id = receivedHeader.Id,
+                QueryResponseIndicator = false,
+                Opcode = receivedHeader.Opcode,
+                RecursionDesired = receivedHeader.RecursionDesired,
+                ResponseCode = receivedHeader.Opcode == 0 ? 0 : 4,
+                QuestionCount = 1,
+            };
+            
+            resolverClient.Send([..resolverHeader.ToBytes(), ..question.ToBytes()], resolverIpArg[0], resolverPort);
+            
+            var addr =new IPEndPoint(IPAddress.Parse(resolverIpArg[0]), resolverPort) ;
+            var answer = resolverClient.Receive(ref addr);
+
+            var resHeader = DnsHeader.FromBytes(answer);
+            
+            var qs = resHeader.QuestionCount;
+            var off = 12;
+            while (qs > 0)
+            {
+                var (q, bytesRead) = QuestionSection.FromBytes(answer.AsSpan()[(off)..], answer);
+                off += bytesRead;
+                qs--;
+            }
+
+            var answs = resHeader.AnswerRecordCount;
+            while (answs > 0)
+            {
+                var (a, bytesRead) = AnswerSection.FromBytes(answer.AsSpan()[(off)..], answer);
+                answers.Add(a);
+                off += bytesRead;
+                answs--;
+            }
+        }
     }
 
     var header = new DnsHeader
