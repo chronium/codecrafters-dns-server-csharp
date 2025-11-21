@@ -6,7 +6,6 @@ using System.Text;
 // You can use print statements as follows for debugging, they'll be visible when running tests.
 Console.WriteLine("Logs from your program will appear here!");
 
-// TODO: Uncomment the code below to pass the first stage
 // Resolve UDP address
 var ipAddress = IPAddress.Parse("127.0.0.1");
 var port = 2053;
@@ -24,8 +23,14 @@ while (true)
 
     Console.WriteLine($"Received {receivedData.Length} bytes from {sourceEndPoint}: {receivedString}");
 
+    var header = new DnsHeader
+    {
+        Id = 1234,
+        QueryResponseIndicator = true,
+    };
+
     // Create an empty response
-    var response = Encoding.ASCII.GetBytes("");
+    var response = header.ToBytes();
 
     // Send response
     udpClient.Send(response, response.Length, sourceEndPoint);
